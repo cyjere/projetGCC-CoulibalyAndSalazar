@@ -129,6 +129,11 @@ def main() -> None:
     pic = [sh for sh in s_syn.shapes if sh.shape_type == 13]
     for p in pic:
         p._element.getparent().remove(p._element)
+    # retirer aussi les images devenues orphelines, sinon le fichier grossit à chaque exécution
+    xml = s_syn._element.xml
+    for rid, rel in list(s_syn.part.rels.items()):
+        if rel.reltype.endswith("/image") and f'"{rid}"' not in xml:
+            s_syn.part.drop_rel(rid)
     s_syn.shapes.add_picture(str(RES / "figures" / "fig1_ecart_par_categorie.png"), Emu(457200), Emu(1234440),
                              width=Emu(5120640))
     corps = shape(s_syn, "Retenir corps")
@@ -139,6 +144,7 @@ def main() -> None:
         f"M1 atteint l’optimum sur {int(m1.optimum_atteint)}/{N} et le prouve sur "
         f"{int(m1.optimalite_prouvee)}/{N} ; écart moyen {fr(m1.ecart_moyen_pct)} %.",
         texte_echecs(synth),
+        texte_h1_petit(synth),
     ])
     prs.save(PPTX)
     print(f"Présentation mise à jour : {PPTX} (moteur M1 : {nom_moteur})")
@@ -150,6 +156,16 @@ def texte_echecs(synth: pd.DataFrame) -> str:
         return "M1 prouve l’optimalité sur toutes les instances."
     noms = ", ".join(i.split("_")[0] for i in e.instance)
     return f"Optimalité non prouvée en {60} s : {noms} (toutes avec n ≥ {int(e.n.min())})."
+
+
+def texte_h1_petit(synth: pd.DataFrame) -> str:
+    """Plus petite instance où H1 n'atteint pas l'optimum : la difficulté apparaît dès les petits n."""
+    e = synth[synth.H1_ecart > 0].sort_values("n")
+    if e.empty:
+        return "H1 atteint l’optimum sur toutes les instances."
+    l = e.iloc[0]
+    return (f"H1 se trompe dès n = {int(l.n)} ({l.instance.split('_')[0]} : "
+            f"{int(l.H1_stations)} stations au lieu de {int(l.optimum)}).")
 
 
 def creer_slide_synthese(prs, s_tab):
